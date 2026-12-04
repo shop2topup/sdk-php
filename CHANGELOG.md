@@ -1,0 +1,27 @@
+# Changelog
+
+All notable changes to `shop2topup/sdk` (PHP). The version follows [Semantic Versioning](https://semver.org/); Composer reads it from the git tag (`v1.0.0`), and `Shop2Topup\Client::VERSION` carries the same number.
+
+## 1.0.0 — 2026-12-02
+
+First release, built to `spec/SDK_CONTRACT.md` v1 (same behaviour as the Node, Python and Go SDKs).
+
+- `new Shop2Topup\Client(?string $apiKey = null, array $options = [])` with `account`, `catalog`, `players`, `orders`, `webhooks`.
+- Catalogue: `games`, `categories`, `packs`, `price`, `fields` (an empty array for a category that needs no input, from the server's `NO_REQUIREMENTS_FOUND`), `find` (case- and accent-insensitive, no ext-intl needed).
+- `players->check()`.
+- `orders->buy()` with a required `expectedPrice` price guard, a UUID v4 order id made once, the same body bytes on every attempt, and `DUPLICATE_ORDER` turned into "here is your order" (`alreadyExisted = true`).
+- `orders->get`, `getMany` (50 per call), `list`, `listAll` (a lazy `Generator`), `wait`, `waitMany` (first check after `firstPollDelay`, default 2 s, then every `pollInterval`; 429 never ends a wait, except that a `Retry-After` reaching past the timeout ends it at once with no extra read).
+- `$e->orderMayExist()`: retrying with the same `orderId` is always safe; make a new one only when it is false. It is always true when `buy` got `DUPLICATE_ORDER` and the follow-up read failed.
+- Uncertainty is sticky inside one `buy()` (contract §10.17): after an attempt whose answer was lost (transport error, `TIMEOUT`, `UNEXPECTED_RESPONSE`, 5xx), a later refusal (`PRICE_INCREASED`, `OUT_OF_STOCK`, a player error, a 429 not waited for) makes `buy()` read the order: found → returned with `alreadyExisted = true`; not found or the read fails → the refusal with `orderMayExist()` true. Every `buy()` error carries `orderId`, including a local `INVALID_PARAMETER_FORMAT` for a `fields` value that cannot be encoded as JSON (e.g. invalid UTF-8; nothing sent, `orderMayExist()` false).
+- Retries per contract §5: transport errors, timeouts and 5xx with back-off; short server `retry_after` waits; never a retry on other 4xx. Any 3xx is `UNEXPECTED_RESPONSE` whatever its body, never retried. `UNEXPECTED_RESPONSE` below 500 is never retried, except a 429 with a `Retry-After` within `maxRetryWait`.
+- `account->get()` throws `UNEXPECTED_RESPONSE` when the answer has no wallet value (never a made-up zero balance).
+- One exception, `Shop2Topup\Shop2TopupException`, with `code`, `action`, `retryable`, `retryAfter`, `status`, `details`, `orderId`, `order`, `raw` and helpers. Error constants in `Shop2Topup\ErrorCode`, generated from `spec/error-catalog.json`.
+- Money is always a six-decimal string, read from the JSON text (never through a float). In every `raw` array and in `details`, a number with decimals or an exponent is its exact text, a string (`"0.950001"`); integers stay ints. `availableQuantity` reads a whole number in any JSON form (`5`, `5.0`, `5e0`) with the same exact parser. Times are `DateTimeImmutable` in UTC.
+- Webhooks: `Shop2Topup\Webhook::verify()` without a client, `$client->webhooks->verify()` with one; HMAC-SHA256 over the raw body, constant-time compare, 300 s tolerance. The body must be a `string` (a PSR-7 stream: `(string) $request->getBody()`); any object is `WEBHOOK_SIGNATURE_INVALID`.
+- Transports: built-in curl (redirects refused), any PSR-18 client (configure it not to follow redirects), or a callable. Needs only ext-curl and ext-json; PHP 8.2 to 8.6 (8.2 for `#[\SensitiveParameter]`, which keeps the key and the webhook secret out of stack traces).
+- The API key and the configured webhook secret never appear in messages, `__toString`, `var_dump` / `print_r`, `var_export` or `json_encode` (both are masked in server text put into an exception; a successful answer is decoded from the exact text, so an order id that happens to contain the secret comes back unchanged); the client refuses `serialize()`.
+- Docs: `expectedPrice` comes from `catalog->price()` only; webhook examples save the status before answering 200; replaying a recorded webhook in tests (`tolerance: 0` or `now:`); reading the header in a WordPress REST callback.
+- Full review (contract §10.20): `orders->getMany()` past 100 ids no longer fails on the API's 2-calls-a-minute limit: after the first call, a 429 between its own calls sleeps `retryAfter` (any length) and sends the same ids again; the first call keeps the normal retry rules. `orders->list()` and `listAll()` leave out rows without an order id (prepaid-code purchases); page numbers and `total` stay the server's. A transport exception's `details['cause']` is masked like the message (API key and webhook secret).
+- Webhook receivers (examples, README, AGENTS.md): the unsigned setup check the panel sends when the URL is saved (`X-Shop2Topup-Event: webhook.test`, no signature header) is answered 2xx with nothing else; everything else is verified as before. The WordPress example answers 500 when `as_enqueue_async_action()` queued nothing (returned 0), 200 only after it queued.
+- Docs: webhook retries (3 tries, 1 h drop), gift-card webhooks, refund timing, codes and refunded amount on `partial`, crash recovery (read the saved id first; `orderMayExist()` speaks only for its own call), `SIGN_IN` not sent, `OUT_OF_STOCK` vs `INSUFFICIENT_STOCK`, `locale`/`withImages` with no effect on packs, `wait()` can end one read after its timeout.
+- Prepaid codes are not part of v1.

@@ -1,0 +1,9 @@
+parameters:
+    level: 8
+    phpVersion: 80200
+    paths:
+        - src
+        - bin
+        - examples/quickstart.php
+        - examples/webhook.php
+    treatPhpDocTypesAsCertain: false

@@ -1,0 +1,24 @@
+# shop2topup/sdk (PHP)
+
+> Official PHP SDK for the Shop2Topup Reseller API: buy game top-ups and gift cards for your customers. Server-side only, PHP 8.2+, needs only ext-curl and ext-json (WordPress / WooCommerce friendly), optional PSR-18 transport. Money is always a six-decimal string ("0.950000"), never a float.
+
+The five main calls:
+
+1. `$s2t->catalog->find($text)` / `catalog->games()` → `catalog->categories(gameId: ...)` → `catalog->packs(categoryId: ...)`: pick a pack.
+2. `$s2t->catalog->fields($categoryId)`: the inputs to ask the buyer (player_id, zone_id, server...); [] for gift cards.
+3. `$s2t->players->check(packId: ..., playerId: ...)`: show `playerName` before payment (top-ups only).
+4. `$s2t->orders->buy(orderId: ..., packId: ..., quantity: 1, expectedPrice: ..., fields: [...])`: `orderId` from `Shop2Topup\Client::newOrderId()`, saved first; `expectedPrice` = the exact `catalog->price($packId)->price` string you showed. Safe to call again with the same `orderId`; make a new one only when `$e->orderMayExist()` is false. `orderMayExist()` speaks only for the call that raised it: after a crash or restart, read the saved id first (`orders->get()`); found = your order, `ORDER_NOT_FOUND` = `buy` again with the same id; never a new id because a resumed call was refused.
+5. `$s2t->orders->wait($orderId)` or webhooks (`Shop2Topup\Webhook::verify(file_get_contents('php://input'), $signatureHeader, secret: ...)`): end state `completed`, `refunded` or `partial`. On `partial`, collect codes from `$order->codes` and from each unit's `codes`. Webhook receivers answer the unsigned setup check (`X-Shop2Topup-Event: webhook.test` with no signature header) with 2xx and nothing else, verify everything else, save before answering 2xx (failed deliveries are tried 3 times in all), and are safe to run twice; top-ups send one message per unit, gift cards one when the order settles.
+
+Errors are `Shop2Topup\Shop2TopupException`: branch on `$e->action` (FIX_INPUT, TOP_UP, CHOOSE_OTHER, RETRY_SOON, RETRY_LATER, CHECK_ORDER, CONTACT_SUPPORT, NONE; a bad or replaced key is `INVALID_API_KEY` with FIX_INPUT).
+
+## Docs
+
+- [AGENTS.md](AGENTS.md): rules for AI tools, every method signature, recipes (plain-PHP webhook, background job, WP-Cron polling, status mapping)
+- [README.md](README.md): install, quick start, errors, webhooks (plain PHP, Laravel, WordPress REST), options
+- [examples/](examples/): quickstart.php, webhook.php, wordpress-rest-webhook.php
+- [GUIDE.md](GUIDE.md): the integration guide (same for every SDK)
+- [FAQ.md](FAQ.md): short answers for developers and AI tools
+- [PHP SDK docs](https://shop2topup.com/en/reseller-api/docs/sdk-php) and [Build with AI](https://shop2topup.com/en/reseller-api/docs/build-with-ai) on shop2topup.com
+- [Everything in one file](https://shop2topup.com/llms-full.txt): guide, FAQ and the four SDK readmes
+- [API reference](https://shop2topup.com/en/reseller-api/docs)
