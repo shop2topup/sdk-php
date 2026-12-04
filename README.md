@@ -278,7 +278,7 @@ $s2t = new Shop2Topup\Client(getenv('SHOP2TOPUP_API_KEY'), [
 ]);
 ```
 
-Every duration is in seconds. Retries: transport errors, timeouts and 5xx are retried with back-off (0.5 s, 1 s); a 429 or `PLAYER_BUSY` with a `retry_after` of at most `maxRetryWait` is waited out; anything else comes straight to you.
+Every duration is in seconds. The SDK retries by itself, up to `maxRetries` more times: transport errors and timeouts (back-off 0.5 s, then 1 s), 5xx answers (the server's `retry_after` when it gives one, else the back-off), and an error that asks for a wait of at most `maxRetryWait`: a short 429, `PLAYER_BUSY`, a `409 PRICING_UPDATING`. A longer wait is never slept through: the error comes straight to you (a `503 PLAYER_CHECK_UNAVAILABLE` asking for 60 s, the daily player-check quota). Anything else comes straight to you.
 
 ### Your own HTTP client
 
