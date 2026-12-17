@@ -273,6 +273,8 @@ $s2t = new Shop2Topup\Client(getenv('SHOP2TOPUP_API_KEY'), [
     'timeout'       => 30,     // seconds per HTTP attempt
     'maxRetries'    => 2,      // extra attempts after the first
     'maxRetryWait'  => 30,     // longest server retry_after the SDK waits on its own
+    'catalogCache'  => 300,    // how long games / categories / packs / find reuse a loaded list; 0 = always ask the API
+    'catalogCacheDir' => null, // folder for those lists, shared by your pages; null = a private folder in the temp folder
     'webhookSecret' => getenv('SHOP2TOPUP_WEBHOOK_SECRET'),
     'userAgent'     => 'my-shop/1.0',
 ]);

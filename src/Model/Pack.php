@@ -19,7 +19,7 @@ final class Pack
     /**
      * @param int                  $id           API item_id: pass it as packId
      * @param string               $type         'topup' or 'voucher' (or a newer type)
-     * @param bool                 $inStock      refreshed about once a minute; a guide, not a reservation
+     * @param bool                 $inStock      in a list up to 5 minutes old; a guide, not a reservation
      * @param string|null          $price        your unit price from the list, six decimals; null when prices are locked.
      *                                           catalog->price($packId)->price is the exact value to show and pass as expectedPrice
      * @param bool                 $pricesLocked true when the account's prices are hidden (never reloaded, first 7 days over)

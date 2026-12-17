@@ -2,6 +2,11 @@
 
 All notable changes to `shop2topup/sdk` (PHP). The version follows [Semantic Versioning](https://semver.org/); Composer reads it from the git tag (`v1.0.0`), and `Shop2Topup\Client::VERSION` carries the same number.
 
+## 1.1.0 — 2026-12-17
+
+- `catalog->games / categories / packs / find` load each whole list once, keep it 5 minutes (new option `catalogCache`, seconds; 0 = off) and filter it on your side, because the API now allows 2 calls a minute per list. Your PHP pages share the lists through files in a private folder of the system's temp folder (new option `catalogCacheDir`); the files hold products and your prices, never the API key. When a reload fails the old list is used for up to one hour. `price` and `inStock` in a list can be up to 5 minutes old; `catalog->price`, `catalog->fields`, `players` and `orders` are unchanged and always live.
+- `Model\Category::$regionNote`: who can order from the category (countries, account or game edition, sign-in needs), in plain English, from the API's new `region_note`; `null` when none is written. Added as the last constructor argument (default `null`), so positional construction stays as in 1.0. Match your buyer to it before picking one of a game's categories.
+
 ## 1.0.0 — 2026-12-02
 
 First release, built to `spec/SDK_CONTRACT.md` v1 (same behaviour as the Node, Python and Go SDKs).

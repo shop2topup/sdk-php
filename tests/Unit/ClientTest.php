@@ -103,7 +103,7 @@ final class ClientTest extends TestCase
         self::assertSame(self::BASE . '/account', $get->url);
         self::assertSame('Bearer ' . self::KEY, $get->headers['Authorization']);
         self::assertSame('application/json', $get->headers['Accept']);
-        self::assertMatchesRegularExpression('#^shop2topup-php/1\.0\.0 \(php/\d+\.\d+\.\d+[^)]*\) my-shop/2\.1$#', $get->headers['User-Agent']);
+        self::assertMatchesRegularExpression('#^shop2topup-php/1\.1\.0 \(php/\d+\.\d+\.\d+[^)]*\) my-shop/2\.1$#', $get->headers['User-Agent']);
         self::assertArrayNotHasKey('Content-Type', $get->headers);
         self::assertNull($get->body);
         self::assertSame(30.0, $get->timeout);
@@ -188,9 +188,9 @@ final class ClientTest extends TestCase
 
     public function testVersionAndNewOrderIdMakesUuidV4(): void
     {
-        self::assertSame('1.0.0', Client::VERSION);
+        self::assertSame('1.1.0', Client::VERSION);
         $changelog = (string) file_get_contents(__DIR__ . '/../../CHANGELOG.md');
-        self::assertStringContainsString('## 1.0.0', $changelog);
+        self::assertStringContainsString('## 1.1.0', $changelog);
         $a = Client::newOrderId();
         $b = Client::newOrderId();
         self::assertMatchesRegularExpression(self::UUID_V4, $a);

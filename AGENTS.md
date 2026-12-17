@@ -28,19 +28,20 @@ use Shop2Topup\ErrorCode;
 use Shop2Topup\Webhook;
 
 new Client(?string $apiKey = null, array $options = [])
-//   options: baseUrl, timeout (30), maxRetries (2), maxRetryWait (30), webhookSecret, userAgent,
+//   options: baseUrl, timeout (30), maxRetries (2), maxRetryWait (30), catalogCache (300), catalogCacheDir, webhookSecret, userAgent,
 //            transport (callable or PSR-18 client), requestFactory, streamFactory (PSR-17), clock, sleep
 Client::newOrderId(): string                         // random UUID v4
-Client::VERSION                                      // '1.0.0'
+Client::VERSION                                      // '1.1.0'
 
 $s2t->account->get(): Model\Account                  // ->email, ->balance (string)
 
 $s2t->catalog->games(?string $locale = null, bool $withImages = false): list<Model\Game>
-$s2t->catalog->categories(?int $gameId = null, ?string $locale = null, bool $withImages = false): list<Model\Category>   // $locale has no effect here
+$s2t->catalog->categories(?int $gameId = null, ?string $locale = null, bool $withImages = false): list<Model\Category>   // ->regionNote = who can order (match the player before picking); $locale has no effect here
 $s2t->catalog->packs(?int $categoryId = null, ?string $locale = null, bool $withImages = false): list<Model\Pack>   // $locale and $withImages have no effect on packs
 $s2t->catalog->price(int $packId): Model\PackPrice  // ->price: the exact string to show and send as expectedPrice
 $s2t->catalog->fields(int $categoryId): list<Model\Field>   // [] = no input needed (gift cards)
 $s2t->catalog->find(string $text, ?string $type = null): list<Model\Pack>   // $type 'topup' | 'voucher'
+// games, categories, packs, find: lists kept 5 min (catalogCache) in a private temp folder shared by your pages, so call them freely; price is always live
 
 $s2t->players->check(int $packId, string|int $playerId, array $fields = []): Model\PlayerCheck
 

@@ -11,8 +11,11 @@ use Shop2Topup\Internal\Read;
 final class Category
 {
     /**
-     * @param int                  $gameId the game (big category) it belongs to
+     * @param int                  $gameId     the game (big category) it belongs to
      * @param array<string, mixed> $raw
+     * @param string|null          $regionNote who can order from this category (countries, account or
+     *                                         edition, sign-in needs), in plain English; null when none
+     *                                         is written. Last, so positional construction stays as in 1.0.
      */
     public function __construct(
         public readonly int $id,
@@ -21,7 +24,8 @@ final class Category
         public readonly ?string $imageUrl,
         public readonly int $gameId,
         public readonly ?string $gameName,
-        public readonly array $raw
+        public readonly array $raw,
+        public readonly ?string $regionNote = null
     ) {
     }
 
@@ -38,7 +42,8 @@ final class Category
             Read::str($raw['image_url'] ?? null),
             Read::int($raw['big_category_id'] ?? null),
             Read::str($raw['big_category_name'] ?? null),
-            Json::unmark($raw)
+            Json::unmark($raw),
+            Read::str($raw['region_note'] ?? null)
         );
     }
 }

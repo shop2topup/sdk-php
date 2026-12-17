@@ -38,7 +38,10 @@ final class CatalogTest extends TestCase
     {
         $t = new FakeTransport(
             self::json(200, ['success' => true, 'data' => [['id' => 1, 'name' => 'Mobile Games', 'description' => 'd', 'image_url' => 'https://img/1.webp']]]),
-            self::json(200, ['success' => true, 'data' => [['id' => 12, 'name' => 'Free Fire', 'description' => null, 'big_category_id' => 1, 'big_category_name' => 'Mobile Games']]]),
+            self::json(200, ['success' => true, 'data' => [
+                ['id' => 12, 'name' => 'Free Fire', 'description' => null, 'big_category_id' => 1, 'big_category_name' => 'Mobile Games', 'region_note' => 'Players from Thailand only.'],
+                ['id' => 13, 'name' => 'Free Fire SG', 'description' => null, 'big_category_id' => 1, 'big_category_name' => 'Mobile Games'],
+            ]]),
             self::json(200, ['success' => true, 'data' => []])
         );
         [$client] = self::makeClient($t);
@@ -48,6 +51,8 @@ final class CatalogTest extends TestCase
         self::assertSame(1, $cats[0]->gameId);
         self::assertSame('Mobile Games', $cats[0]->gameName);
         self::assertNull($cats[0]->imageUrl);
+        self::assertSame('Players from Thailand only.', $cats[0]->regionNote);
+        self::assertNull($cats[1]->regionNote, 'no region_note on the wire: null');
         self::assertSame([], $client->catalog->games());
         self::assertSame(self::BASE . '/catalog/big-categories?locale=fr&for_ui=true', $t->calls[0]->url);
         self::assertSame(self::BASE . '/catalog/categories?bigCategoryId=1', $t->calls[1]->url);

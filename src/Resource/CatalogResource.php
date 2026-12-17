@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Shop2Topup\Resource;
 
 use Shop2Topup\ErrorCode;
+use Shop2Topup\Internal\CatalogCache;
 use Shop2Topup\Internal\Http;
 use Shop2Topup\Internal\Json;
 use Shop2Topup\Internal\Read;
@@ -18,13 +19,53 @@ use Shop2Topup\Shop2TopupException;
 
 /**
  * $client->catalog: games → categories → packs, prices, per-category fields.
- * Limit: 5000 calls a minute shared by the five endpoints. Cache games, categories, packs and fields for a few minutes.
+ *
+ * The API allows 2 calls a minute for each of the three lists. So games, categories, packs and find load a whole
+ * list once, keep it for `catalogCache` seconds (default 5 minutes) and filter it on your side. price and fields are
+ * always live (600 calls a minute, shared by the two).
  */
 final class CatalogResource
 {
     /** @internal */
-    public function __construct(private readonly Http $http)
+    public function __construct(private readonly Http $http, private readonly ?CatalogCache $cache = null)
     {
+    }
+
+    /**
+     * The rows of one whole list, from the kept copy.
+     *
+     * @param array<string, scalar|null> $query
+     * @return array{rows: list<array<string, mixed>>, locked: bool}
+     */
+    private function whole(CatalogCache $cache, string $path, array $query = []): array
+    {
+        $res = $cache->get($path, $query, $this->dataList(...));
+        return ['rows' => $this->dataList($res), 'locked' => ($res['body']['prices_locked'] ?? null) === true];
+    }
+
+    /** An id the server refuses (zero, negative, over nine digits) is sent to it, so its error stays the same. */
+    private static function canFilter(?int $id): bool
+    {
+        return $id === null || ($id > 0 && $id <= 999_999_999);
+    }
+
+    /**
+     * @param list<array<string, mixed>> $rows
+     * @return list<array<string, mixed>> the rows of one parent; without image_url unless asked for
+     */
+    private static function pick(array $rows, string $field, ?int $id, bool $withImages): array
+    {
+        $out = [];
+        foreach ($rows as $row) {
+            if ($id !== null && ($row[$field] ?? null) !== $id) {
+                continue;
+            }
+            if (!$withImages) {
+                unset($row['image_url']);
+            }
+            $out[] = $row;
+        }
+        return $out;
     }
 
     /**
@@ -38,6 +79,10 @@ final class CatalogResource
      */
     public function games(?string $locale = null, bool $withImages = false): array
     {
+        if ($this->cache !== null) {
+            $rows = $this->whole($this->cache, '/catalog/big-categories', ['locale' => $locale, 'for_ui' => 'true'])['rows'];
+            return array_map([Game::class, 'fromApi'], self::pick($rows, 'id', null, $withImages));
+        }
         $res = $this->http->request('GET', '/catalog/big-categories', ['locale' => $locale, 'for_ui' => $withImages ? 'true' : null]);
         return array_map([Game::class, 'fromApi'], $this->dataList($res));
     }
@@ -51,6 +96,10 @@ final class CatalogResource
      */
     public function categories(?int $gameId = null, ?string $locale = null, bool $withImages = false): array
     {
+        if ($this->cache !== null && self::canFilter($gameId)) {
+            $rows = $this->whole($this->cache, '/catalog/categories', ['for_ui' => 'true'])['rows'];
+            return array_map([Category::class, 'fromApi'], self::pick($rows, 'big_category_id', $gameId, $withImages));
+        }
         $res = $this->http->request('GET', '/catalog/categories', ['bigCategoryId' => $gameId, 'locale' => $locale, 'for_ui' => $withImages ? 'true' : null]);
         return array_map([Category::class, 'fromApi'], $this->dataList($res));
     }
@@ -65,6 +114,10 @@ final class CatalogResource
      */
     public function packs(?int $categoryId = null, ?string $locale = null, bool $withImages = false): array
     {
+        if ($this->cache !== null && self::canFilter($categoryId)) {
+            $kept = $this->whole($this->cache, '/catalog/subcategories');
+            return array_map(static fn (array $row): Pack => Pack::fromApi($row, $kept['locked']), self::pick($kept['rows'], 'category_id', $categoryId, true));
+        }
         $res = $this->http->request('GET', '/catalog/subcategories', ['categoryId' => $categoryId, 'locale' => $locale, 'for_ui' => $withImages ? 'true' : null]);
         $locked = ($res['body']['prices_locked'] ?? null) === true;
         $out = [];
@@ -113,7 +166,7 @@ final class CatalogResource
 
     /**
      * Packs whose own name, category name or game name contains $text (case- and accent-insensitive).
-     * Three catalog calls; filtered on your side.
+     * Searches the kept lists: no API call while they are fresh.
      *
      * @param string|null $type only 'topup' or only 'voucher' packs
      *

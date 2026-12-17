@@ -8,6 +8,7 @@ use Shop2Topup\Http\CurlTransport;
 use Shop2Topup\Http\HttpRequest;
 use Shop2Topup\Http\HttpResponse;
 use Shop2Topup\Http\Psr18Transport;
+use Shop2Topup\Internal\CatalogCache;
 use Shop2Topup\Internal\Http;
 use Shop2Topup\Internal\Uuid;
 use Shop2Topup\Resource\AccountResource;
@@ -27,6 +28,11 @@ use Shop2Topup\Resource\WebhooksResource;
  * - maxRetries     extra attempts after the first, default 2 (3 attempts at most)
  * - maxRetryWait   longest server retry_after the SDK sleeps through on its own, default 30; longer → it throws
  * - webhookSecret  only for $client->webhooks->verify()
+ * - catalogCache   seconds catalog->games / categories / packs / find reuse a loaded list; default 300 (5 min);
+ *                  0 = ask the API on every call (it allows 2 calls a minute per list). catalog->price is always live
+ * - catalogCacheDir folder for those lists (products and your prices, never the key), shared by your PHP pages;
+ *                  nobody but your PHP user should be able to write in it.
+ *                  Default: a private folder in the system's temp folder
  * - userAgent      appended to the SDK's own User-Agent
  * - transport      a callable(HttpRequest): HttpResponse, or a PSR-18 ClientInterface (then also requestFactory and
  *                  streamFactory, PSR-17). Default: the built-in curl transport.
@@ -37,13 +43,13 @@ use Shop2Topup\Resource\WebhooksResource;
  */
 final class Client implements \JsonSerializable
 {
-    public const VERSION = '1.0.0';
+    public const VERSION = '1.1.0';
     public const DEFAULT_BASE_URL = 'https://shop2topup.com/api/endpoints/v1';
 
     /** `<keyId>.<secret>`: one dot, both parts non-empty, printable ASCII without spaces. */
     private const API_KEY = '/^[\x21-\x2D\x2F-\x7E]+\.[\x21-\x2D\x2F-\x7E]+$/D';
 
-    private const OPTIONS = ['baseUrl', 'timeout', 'maxRetries', 'maxRetryWait', 'webhookSecret', 'userAgent', 'transport', 'requestFactory', 'streamFactory', 'clock', 'sleep'];
+    private const OPTIONS = ['baseUrl', 'timeout', 'maxRetries', 'maxRetryWait', 'catalogCache', 'catalogCacheDir', 'webhookSecret', 'userAgent', 'transport', 'requestFactory', 'streamFactory', 'clock', 'sleep'];
 
     public readonly AccountResource $account;
     public readonly CatalogResource $catalog;
@@ -126,10 +132,16 @@ final class Client implements \JsonSerializable
             $sleep
         );
 
+        $catalogCache = self::seconds('catalogCache', $options['catalogCache'] ?? null, 300, true);
+        $cacheDir = $options['catalogCacheDir'] ?? null;
+        if ($cacheDir !== null && (!is_string($cacheDir) || trim($cacheDir) === '')) {
+            throw new \InvalidArgumentException('Shop2Topup: catalogCacheDir must be a folder path.');
+        }
+
         $this->keyId = substr($key, 0, (int) strpos($key, '.'));
         $this->baseUrl = $base;
         $this->account = new AccountResource($http);
-        $this->catalog = new CatalogResource($http);
+        $this->catalog = new CatalogResource($http, $catalogCache > 0 ? new CatalogCache($http, $catalogCache, $cacheDir) : null);
         $this->players = new PlayersResource($http);
         $this->orders = new OrdersResource($http);
         $this->webhooks = new WebhooksResource($http);

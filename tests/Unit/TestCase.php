@@ -88,6 +88,7 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
             'transport' => $transport,
             'clock' => [$clock, 'clock'],
             'sleep' => [$clock, 'sleep'],
+            'catalogCache' => 0, // CatalogCacheTest turns it on, with its own folder
         ], $extra));
         return [$client, $clock];
     }

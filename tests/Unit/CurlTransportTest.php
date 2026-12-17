@@ -89,7 +89,7 @@ final class CurlTransportTest extends TestCase
         self::assertSame('GET', $seen['method']);
         self::assertSame('Bearer ' . self::KEY, $seen['authorization']);
         self::assertSame('application/json', $seen['accept']);
-        self::assertStringStartsWith('shop2topup-php/1.0.0 (php/', (string) $seen['userAgent']);
+        self::assertStringStartsWith('shop2topup-php/1.1.0 (php/', (string) $seen['userAgent']);
         self::assertStringEndsWith(' curl-test/1', (string) $seen['userAgent']);
         self::assertNull($seen['contentType']);
     }

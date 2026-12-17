@@ -97,6 +97,12 @@ final class Http
         return self::$vault[$this]['webhookSecret'] ?? null;
     }
 
+    /** A name bound to the whole key (a wrong secret gives another name); the key cannot be read back from it. */
+    public function fingerprint(string $text): string
+    {
+        return hash_hmac('sha256', $text, self::$vault[$this]['key'] ?? '');
+    }
+
     public function now(): float
     {
         return (float) ($this->clock)();
@@ -163,12 +169,13 @@ final class Http
      * @param array<string, scalar|null> $query
      * @param string|null                $body     JSON text, serialised once by the caller so every attempt sends the same bytes
      * @param bool                       $retry429 false inside wait / waitMany / listAll: a 429 goes back to the poll loop at once
+     * @param int|null                   $maxRetries extra attempts for this request only; null = the client's
      * @param bool                       $sawUncertain set to true as soon as one attempt had an uncertain outcome (isUncertain); buy() reads it (§10.17)
      *
      * @return array{body: array<string, mixed>, text: string, status: int} the decoded (marked) JSON object of a 2xx answer;
      *                                                                   text is the exact body (redact it before it goes into an error)
      */
-    public function request(string $method, string $path, array $query = [], ?string $body = null, bool $retry429 = true, bool &$sawUncertain = false): array
+    public function request(string $method, string $path, array $query = [], ?string $body = null, bool $retry429 = true, bool &$sawUncertain = false, ?int $maxRetries = null): array
     {
         $url = $this->url($path, $query);
         $retries = 0;
@@ -180,7 +187,7 @@ final class Http
                     $sawUncertain = true;
                 }
                 $delay = $this->retryDelay($e, $retries + 1, $retry429);
-                if ($delay === null || $retries >= $this->maxRetries) {
+                if ($delay === null || $retries >= ($maxRetries ?? $this->maxRetries)) {
                     throw $e;
                 }
                 $retries++;
